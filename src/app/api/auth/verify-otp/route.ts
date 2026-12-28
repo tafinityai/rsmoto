@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { execute, query } from '@/lib/db';
 import { createSessionToken, hashOtp, setSessionCookie } from '@/lib/auth';
-import type { RowDataPacket } from 'mysql2/promise';
 
 const schema = z.object({
   email: z.string().trim().email(),
@@ -21,10 +20,15 @@ export async function POST(req: NextRequest) {
     const email = parsed.data.email.toLowerCase();
     const code = parsed.data.code;
 
-    const otpRows = await query<RowDataPacket[]>(
+    const otpRows = await query<{
+      id: number;
+      code_hash: string;
+      attempts: number;
+      expires_at: string;
+    }>(
       `SELECT id, code_hash, attempts, expires_at
        FROM email_otps
-       WHERE email = ? AND consumed = 0
+       WHERE LOWER(email) = $1 AND consumed = FALSE
        ORDER BY id DESC LIMIT 1`,
       [email]
     );
@@ -35,49 +39,58 @@ export async function POST(req: NextRequest) {
 
     const otp = otpRows[0];
     if (new Date(otp.expires_at).getTime() < Date.now()) {
-      await execute('UPDATE email_otps SET consumed = 1 WHERE id = ?', [otp.id]);
+      await execute('UPDATE email_otps SET consumed = TRUE WHERE id = $1', [otp.id]);
       return NextResponse.json({ error: 'This code has expired. Please request a new one.' }, { status: 400 });
     }
 
     if (Number(otp.attempts) >= 5) {
-      await execute('UPDATE email_otps SET consumed = 1 WHERE id = ?', [otp.id]);
+      await execute('UPDATE email_otps SET consumed = TRUE WHERE id = $1', [otp.id]);
       return NextResponse.json({ error: 'Too many invalid attempts. Request a new code.' }, { status: 429 });
     }
 
     const expected = hashOtp(email, code);
     if (expected !== otp.code_hash) {
-      await execute('UPDATE email_otps SET attempts = attempts + 1 WHERE id = ?', [otp.id]);
+      await execute('UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1', [otp.id]);
       return NextResponse.json({ error: 'Incorrect verification code.' }, { status: 400 });
     }
 
-    // Consume OTP
-    await execute('UPDATE email_otps SET consumed = 1 WHERE id = ?', [otp.id]);
+    await execute('UPDATE email_otps SET consumed = TRUE WHERE id = $1', [otp.id]);
 
-    // Find or create user
-    let userRows = await query<RowDataPacket[]>(
-      'SELECT id, email, name, phone, role, is_active FROM users WHERE email = ? LIMIT 1',
-      [email]
-    );
+    let userRows = await query<{
+      id: number;
+      email: string;
+      name: string;
+      phone: string;
+      role: string;
+      is_active: boolean;
+    }>('SELECT id, email, name, phone, role, is_active FROM users WHERE LOWER(email) = $1 LIMIT 1', [email]);
 
     if (!userRows.length) {
-      const displayName = parsed.data.name?.trim() || email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      const res = await execute(
-        `INSERT INTO users (email, name, role, is_active, last_login_at) VALUES (?, ?, 'USER', 1, NOW())`,
+      const displayName =
+        parsed.data.name?.trim() ||
+        email
+          .split('@')[0]
+          .replace(/[._-]+/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+      const inserted = await query<{
+        id: number;
+        email: string;
+        name: string;
+        phone: string;
+        role: string;
+        is_active: boolean;
+      }>(
+        `INSERT INTO users (email, name, role, is_active, last_login_at)
+         VALUES ($1, $2, 'USER', TRUE, NOW())
+         RETURNING id, email, name, phone, role, is_active`,
         [email, displayName]
       );
-      userRows = [{
-        id: res.insertId,
-        email,
-        name: displayName,
-        phone: '',
-        role: 'USER',
-        is_active: 1,
-      } as RowDataPacket];
+      userRows = inserted;
     } else {
       if (!userRows[0].is_active) {
         return NextResponse.json({ error: 'Account suspended. Contact support.' }, { status: 403 });
       }
-      await execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [userRows[0].id]);
+      await execute('UPDATE users SET last_login_at = NOW() WHERE id = $1', [userRows[0].id]);
     }
 
     const user = userRows[0];

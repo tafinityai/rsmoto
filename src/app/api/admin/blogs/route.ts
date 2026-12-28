@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { execute, query } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 import { slugify } from '@/lib/format';
-import type { RowDataPacket } from 'mysql2/promise';
 
 function handleErr(err: unknown) {
   const msg = err instanceof Error ? err.message : '';
@@ -15,7 +14,7 @@ function handleErr(err: unknown) {
 export async function GET() {
   try {
     await requireAdmin();
-    const rows = await query<RowDataPacket[]>('SELECT * FROM blogs ORDER BY created_at DESC');
+    const rows = await query('SELECT * FROM blogs ORDER BY created_at DESC');
     return NextResponse.json({ posts: rows });
   } catch (err) {
     return handleErr(err);
@@ -30,22 +29,23 @@ export async function POST(req: NextRequest) {
     if (!title) return NextResponse.json({ error: 'Title is required.' }, { status: 400 });
     const slug = `${slugify(b.slug || title)}-${Date.now().toString().slice(-3)}`;
 
-    const res = await execute(
+    const rows = await query<{ id: number }>(
       `INSERT INTO blogs (slug, title, excerpt, content, cover_image, author, category, read_time, is_published)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id`,
       [
         slug,
         title,
         String(b.excerpt || '').trim(),
         String(b.content || '').trim(),
-        String(b.cover_image || '/images/hero-scooter-angle.jpg').trim(),
+        String(b.cover_image || '/images/hero-scooter-angle.png').trim(),
         String(b.author || 'RS Moto Engineering').trim(),
         String(b.category || 'Technical').trim(),
         String(b.read_time || '4 min read').trim(),
-        b.is_published === false ? 0 : 1,
+        b.is_published !== false,
       ]
     );
-    return NextResponse.json({ ok: true, id: res.insertId }, { status: 201 });
+    return NextResponse.json({ ok: true, id: rows[0]?.id }, { status: 201 });
   } catch (err) {
     return handleErr(err);
   }
@@ -59,16 +59,16 @@ export async function PATCH(req: NextRequest) {
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
 
     await execute(
-      `UPDATE blogs SET title=?, excerpt=?, content=?, cover_image=?, author=?, category=?, read_time=?, is_published=? WHERE id=?`,
+      `UPDATE blogs SET title=$1, excerpt=$2, content=$3, cover_image=$4, author=$5, category=$6, read_time=$7, is_published=$8, updated_at=NOW() WHERE id=$9`,
       [
         String(b.title || '').trim(),
         String(b.excerpt || '').trim(),
         String(b.content || '').trim(),
-        String(b.cover_image || '/images/hero-scooter-angle.jpg').trim(),
+        String(b.cover_image || '/images/hero-scooter-angle.png').trim(),
         String(b.author || 'RS Moto Engineering').trim(),
         String(b.category || 'Technical').trim(),
         String(b.read_time || '4 min read').trim(),
-        b.is_published ? 1 : 0,
+        Boolean(b.is_published),
         id,
       ]
     );
@@ -83,7 +83,7 @@ export async function DELETE(req: NextRequest) {
     await requireAdmin();
     const id = Number(new URL(req.url).searchParams.get('id'));
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
-    await execute('DELETE FROM blogs WHERE id = ?', [id]);
+    await execute('DELETE FROM blogs WHERE id = $1', [id]);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return handleErr(err);

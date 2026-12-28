@@ -53,16 +53,16 @@ export function Navbar() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <nav className="hidden md:flex items-center gap-7">
+            <nav className="hidden md:flex items-center gap-6">
               {NAV_LINKS.map((link) => {
                 const active = pathname === link.href || (link.href !== '/' && pathname?.startsWith(link.href));
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`text-[13px] tracking-[0.01em] transition-colors relative py-1 ${
+                    className={`font-display text-[10.5px] uppercase tracking-[0.06em] transition-colors relative py-1 whitespace-nowrap ${
                       active
-                        ? 'text-[var(--fg)] font-semibold'
+                        ? 'text-[var(--fg)]'
                         : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
                     }`}
                   >
@@ -118,7 +118,7 @@ export function Navbar() {
               title={user ? user.email : 'Sign In'}
             >
               <User className="w-4 h-4" />
-              <span className="hidden lg:inline text-[12px] font-medium">
+              <span className="hidden lg:inline font-display text-[10px] uppercase tracking-[0.06em] whitespace-nowrap">
                 {user ? (user.name.split(' ')[0] || 'Account') : 'Login'}
               </span>
             </Link>
@@ -182,7 +182,7 @@ export function Navbar() {
                 <Link
                   key={l.href}
                   href={l.href}
-                  className={`px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                  className={`font-display text-[11px] uppercase tracking-[0.06em] px-3 py-2.5 rounded-xl transition ${
                     pathname === l.href ? 'bg-[#E11D24]/10 text-[#E11D24]' : 'hover:bg-black/5 dark:hover:bg-white/5'
                   }`}
                 >

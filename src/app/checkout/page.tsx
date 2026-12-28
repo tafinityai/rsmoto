@@ -249,7 +249,7 @@ export default function CheckoutPage() {
           <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
             {cart.map((item) => (
               <div key={item.productId} className="flex items-center gap-3 text-sm">
-                <div className="w-12 h-12 rounded-xl bg-[#f7f8fa] overflow-hidden shrink-0 border border-white/10">
+                <div className="w-12 h-12 rounded-xl bg-[#f7f8fa] dark:bg-[#141418] overflow-hidden shrink-0 border border-white/10">
                   <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1" />
                 </div>
                 <div className="flex-1 min-w-0">

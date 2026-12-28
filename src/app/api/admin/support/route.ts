@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { execute, query } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
-import type { RowDataPacket } from 'mysql2/promise';
 
 function handleErr(err: unknown) {
   const msg = err instanceof Error ? err.message : '';
@@ -14,14 +13,10 @@ function handleErr(err: unknown) {
 export async function GET(req: NextRequest) {
   try {
     await requireAdmin();
-    const { searchParams } = new URL(req.url);
-    const status = (searchParams.get('status') || '').trim().toUpperCase();
-    const where = status && status !== 'ALL' ? 'WHERE status = ?' : '';
+    const status = (new URL(req.url).searchParams.get('status') || '').trim().toUpperCase();
+    const where = status && status !== 'ALL' ? 'WHERE status = $1' : '';
     const params = status && status !== 'ALL' ? [status] : [];
-    const rows = await query<RowDataPacket[]>(
-      `SELECT * FROM support_queries ${where} ORDER BY created_at DESC`,
-      params
-    );
+    const rows = await query(`SELECT * FROM support_queries ${where} ORDER BY created_at DESC`, params);
     return NextResponse.json({ queries: rows });
   } catch (err) {
     return handleErr(err);
@@ -38,15 +33,15 @@ export async function PATCH(req: NextRequest) {
     const reply = b.admin_reply !== undefined ? String(b.admin_reply).trim() : null;
     await execute(
       `UPDATE support_queries SET
-        status = ?,
-        priority = ?,
-        admin_reply = ?,
-        replied_at = CASE WHEN ? IS NOT NULL AND ? != '' THEN NOW() ELSE replied_at END
-       WHERE id = ?`,
+        status = $1,
+        priority = $2,
+        admin_reply = $3,
+        replied_at = CASE WHEN $4::text IS NOT NULL AND $4::text != '' THEN NOW() ELSE replied_at END,
+        updated_at = NOW()
+       WHERE id = $5`,
       [
         ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(b.status) ? b.status : 'OPEN',
         ['LOW', 'MEDIUM', 'HIGH'].includes(b.priority) ? b.priority : 'MEDIUM',
-        reply,
         reply,
         reply,
         id,
@@ -63,7 +58,7 @@ export async function DELETE(req: NextRequest) {
     await requireAdmin();
     const id = Number(new URL(req.url).searchParams.get('id'));
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
-    await execute('DELETE FROM support_queries WHERE id = ?', [id]);
+    await execute('DELETE FROM support_queries WHERE id = $1', [id]);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return handleErr(err);

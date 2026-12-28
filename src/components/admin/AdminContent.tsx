@@ -165,7 +165,7 @@ export function AdminBlogs() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [modal, setModal] = useState(false);
   const [form, setForm] = useState({
-    id: 0, title: '', excerpt: '', content: '', cover_image: '/images/hero-scooter-angle.jpg',
+    id: 0, title: '', excerpt: '', content: '', cover_image: '/images/hero-scooter-angle.png',
     author: 'RS Moto Engineering', category: 'Technical', read_time: '5 min read', is_published: true,
   });
 
@@ -206,7 +206,7 @@ export function AdminBlogs() {
         </div>
         <button
           onClick={() => {
-            setForm({ id: 0, title: '', excerpt: '', content: '', cover_image: '/images/hero-scooter-angle.jpg', author: 'RS Moto Engineering', category: 'Technical', read_time: '5 min read', is_published: true });
+            setForm({ id: 0, title: '', excerpt: '', content: '', cover_image: '/images/hero-scooter-angle.png', author: 'RS Moto Engineering', category: 'Technical', read_time: '5 min read', is_published: true });
             setModal(true);
           }}
           className="px-5 py-2.5 rounded-full bg-[#E11D24] text-white text-xs font-semibold inline-flex items-center gap-1.5"
@@ -218,7 +218,7 @@ export function AdminBlogs() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {posts.map((p) => (
           <div key={p.id} className="glass-panel rounded-3xl overflow-hidden flex flex-col">
-            <img src={p.cover_image || '/images/hero-scooter-angle.jpg'} alt={p.title} className="h-40 w-full object-cover" />
+            <img src={p.cover_image || '/images/hero-scooter-angle.png'} alt={p.title} className="h-40 w-full object-cover" />
             <div className="p-5 flex-1 flex flex-col gap-3">
               <div className="flex items-center justify-between text-[10px] font-mono">
                 <span className="text-[#E11D24] uppercase">{p.category}</span>

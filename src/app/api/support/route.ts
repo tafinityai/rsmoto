@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { execute, query } from '@/lib/db';
+import { query } from '@/lib/db';
 import { getSession } from '@/lib/auth';
-import type { RowDataPacket } from 'mysql2/promise';
 
 export async function GET() {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ queries: [] });
-    const rows = await query<RowDataPacket[]>(
-      'SELECT * FROM support_queries WHERE user_id = ? OR LOWER(email) = ? ORDER BY created_at DESC',
+    const rows = await query(
+      'SELECT * FROM support_queries WHERE user_id = $1 OR LOWER(email) = $2 ORDER BY created_at DESC',
       [session.userId, session.email.toLowerCase()]
     );
     return NextResponse.json({ queries: rows });
@@ -37,14 +36,15 @@ export async function POST(req: NextRequest) {
     const d = parsed.data;
     const ticket = `TKT-${new Date().getFullYear()}-${String(Math.floor(100 + Math.random() * 900))}${String(Date.now()).slice(-2)}`;
 
-    const res = await execute(
+    const rows = await query<{ id: number }>(
       `INSERT INTO support_queries (ticket_number, user_id, name, email, phone, subject, message, status, priority)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', 'MEDIUM')`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'OPEN','MEDIUM')
+       RETURNING id`,
       [ticket, session ? session.userId : null, d.name, d.email.toLowerCase(), d.phone, d.subject, d.message]
     );
 
     return NextResponse.json(
-      { ok: true, id: res.insertId, ticket_number: ticket, message: 'Support query submitted successfully.' },
+      { ok: true, id: rows[0]?.id, ticket_number: ticket, message: 'Support query submitted successfully.' },
       { status: 201 }
     );
   } catch (err) {

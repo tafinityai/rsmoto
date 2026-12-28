@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { execute, query } from '@/lib/db';
 import { createSessionToken, setSessionCookie, verifyPassword } from '@/lib/auth';
-import type { RowDataPacket } from 'mysql2/promise';
 
 const schema = z.object({
   email: z.string().trim().email(),
@@ -18,8 +17,16 @@ export async function POST(req: NextRequest) {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const rows = await query<RowDataPacket[]>(
-      'SELECT id, email, name, phone, role, password_hash, is_active FROM users WHERE email = ? LIMIT 1',
+    const rows = await query<{
+      id: number;
+      email: string;
+      name: string;
+      phone: string;
+      role: string;
+      password_hash: string | null;
+      is_active: boolean;
+    }>(
+      'SELECT id, email, name, phone, role, password_hash, is_active FROM users WHERE LOWER(email) = $1 LIMIT 1',
       [email]
     );
 
@@ -35,7 +42,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid admin credentials.' }, { status: 401 });
     }
 
-    await execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [rows[0].id]);
+    await execute('UPDATE users SET last_login_at = NOW() WHERE id = $1', [rows[0].id]);
 
     const token = await createSessionToken({
       userId: Number(rows[0].id),

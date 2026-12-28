@@ -19,7 +19,7 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <div className="group flex flex-col rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden transition-all duration-300 hover:border-[var(--border-strong)] hover:shadow-lg hover:shadow-black/[0.04] hover:-translate-y-0.5">
       {/* Clean White-Studio Product Image */}
-      <div className="relative aspect-[4/3] bg-[#f7f8fa] overflow-hidden border-b border-[var(--border)]/60">
+      <div className="relative aspect-[4/3] bg-[#f7f8fa] dark:bg-[#141418] overflow-hidden border-b border-[var(--border)]/60">
         <Link href={`/products/${product.slug}`} className="block w-full h-full">
           <img
             src={product.image_url}

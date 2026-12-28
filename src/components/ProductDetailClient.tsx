@@ -54,7 +54,7 @@ export function ProductDetailClient({ product, related }: { product: Product; re
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
         {/* Image Gallery */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="aspect-square rounded-[2rem] bg-[#f7f8fa] border border-[var(--border)] overflow-hidden relative flex items-center justify-center p-6">
+          <div className="aspect-square rounded-[2rem] bg-[#f7f8fa] dark:bg-[#141418] border border-[var(--border)] overflow-hidden relative flex items-center justify-center p-6">
             <img
               src={displayImg}
               alt={product.name}

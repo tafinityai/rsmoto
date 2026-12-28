@@ -40,7 +40,7 @@ export default function AboutPage() {
         <div className="lg:col-span-6">
           <div className="rounded-[2.5rem] overflow-hidden border border-[var(--border)] aspect-[16/11] bg-[#f7f7f8]">
             <img
-              src="/images/hero-scooter-angle.jpg"
+              src="/images/hero-scooter-angle.png"
               alt="RS MOTO LLP Precision EV Engineering"
               className="w-full h-full object-cover"
             />

@@ -1,6 +1,5 @@
 import React, { Suspense } from 'react';
 import { query } from '@/lib/db';
-import type { RowDataPacket } from 'mysql2/promise';
 import type { Product, Category } from '@/lib/types';
 import { ProductsClient } from '@/components/ProductsClient';
 
@@ -25,16 +24,17 @@ export default async function ProductsPage({
   let total = 0;
 
   try {
-    const where: string[] = ['p.is_active = 1'];
+    const where: string[] = ['p.is_active = TRUE'];
     const params: unknown[] = [];
 
     if (q) {
-      where.push('(p.name LIKE ? OR p.sku LIKE ? OR p.description LIKE ?)');
-      params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+      params.push(`%${q}%`);
+      const i = params.length;
+      where.push(`(p.name ILIKE $${i} OR p.sku ILIKE $${i} OR p.description ILIKE $${i})`);
     }
     if (category && category !== 'all') {
-      where.push('c.slug = ?');
       params.push(category);
+      where.push(`c.slug = $${params.length}`);
     }
     if (inStock) {
       where.push('p.stock > 0');
@@ -47,21 +47,21 @@ export default async function ProductsPage({
     else if (sort === 'name_asc') orderSql = 'ORDER BY p.name ASC';
     else if (sort === 'newest') orderSql = 'ORDER BY p.created_at DESC';
 
-    const [countRow] = await query<RowDataPacket[]>(
+    const [countRow] = await query<{ total: number }>(
       `SELECT COUNT(*) AS total FROM products p JOIN categories c ON c.id = p.category_id ${whereSql}`,
       params
     );
     total = Number(countRow?.total || 0);
 
-    items = (await query<RowDataPacket[]>(
+    items = (await query(
       `SELECT p.*, c.slug AS category_slug, c.name AS category_name
        FROM products p JOIN categories c ON c.id = p.category_id
-       ${whereSql} ${orderSql} LIMIT ? OFFSET ?`,
+       ${whereSql} ${orderSql} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, offset]
     )) as unknown as Product[];
 
-    categories = (await query<RowDataPacket[]>(
-      `SELECT c.*, COUNT(CASE WHEN p.is_active = 1 THEN 1 END) AS product_count
+    categories = (await query(
+      `SELECT c.*, COUNT(CASE WHEN p.is_active = TRUE THEN 1 END) AS product_count
        FROM categories c LEFT JOIN products p ON p.category_id = c.id
        GROUP BY c.id ORDER BY c.sort_order ASC`
     )) as unknown as Category[];

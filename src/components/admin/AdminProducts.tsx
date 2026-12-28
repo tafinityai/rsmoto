@@ -25,7 +25,7 @@ const EMPTY_FORM = {
   compare_price: '',
   stock: 25,
   moq: 1,
-  image_url: '/images/hero-scooter-angle.jpg',
+  image_url: '/images/hero-scooter-angle.png',
   catalogue_image_url: '',
   description: '',
   is_featured: false,

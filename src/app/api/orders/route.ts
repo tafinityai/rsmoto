@@ -2,31 +2,26 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { query, withTransaction } from '@/lib/db';
 import { getSession } from '@/lib/auth';
-import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 
 export async function GET() {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const orders = await query<RowDataPacket[]>(
-      `SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC`,
+    const orders = await query(
+      `SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC`,
       [session.userId]
     );
-
-    if (!orders.length) {
-      return NextResponse.json({ orders: [] });
-    }
+    if (!orders.length) return NextResponse.json({ orders: [] });
 
     const ids = orders.map((o) => Number(o.id));
-    const placeholders = ids.map(() => '?').join(',');
-    const items = await query<RowDataPacket[]>(
-      `SELECT * FROM order_items WHERE order_id IN (${placeholders}) ORDER BY id ASC`,
-      ids
+    const items = await query(
+      `SELECT * FROM order_items WHERE order_id = ANY($1::int[]) ORDER BY id ASC`,
+      [ids]
     );
-    const history = await query<RowDataPacket[]>(
-      `SELECT * FROM order_status_history WHERE order_id IN (${placeholders}) ORDER BY created_at ASC, id ASC`,
-      ids
+    const history = await query(
+      `SELECT * FROM order_status_history WHERE order_id = ANY($1::int[]) ORDER BY created_at ASC, id ASC`,
+      [ids]
     );
 
     const enriched = orders.map((o) => ({
@@ -79,14 +74,13 @@ export async function POST(req: NextRequest) {
 
     const { items: reqItems, couponCode, paymentMethod, shipping, notes } = parsed.data;
 
-    const result = await withTransaction(async (conn) => {
+    const result = await withTransaction(async (client) => {
       const productIds = reqItems.map((i) => i.productId);
-      const placeholders = productIds.map(() => '?').join(',');
-      const [dbProducts] = await conn.query<RowDataPacket[]>(
-        `SELECT id, sku, name, price, stock, image_url FROM products WHERE id IN (${placeholders}) AND is_active = 1 FOR UPDATE`,
-        productIds
+      const dbRes = await client.query(
+        `SELECT id, sku, name, price, stock, image_url FROM products WHERE id = ANY($1::int[]) AND is_active = TRUE FOR UPDATE`,
+        [productIds]
       );
-      const productMap = new Map(dbProducts.map((p) => [Number(p.id), p]));
+      const productMap = new Map(dbRes.rows.map((p) => [Number(p.id), p]));
 
       let subtotal = 0;
       const lineItems: Array<{
@@ -119,19 +113,15 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // Coupon validation inside transaction
       let appliedCode: string | null = null;
       let discountAmount = 0;
       if (couponCode) {
         const codeUpper = couponCode.toUpperCase();
-        const [cRows] = await conn.query<RowDataPacket[]>(
-          `SELECT * FROM coupons WHERE UPPER(code) = ? FOR UPDATE`,
-          [codeUpper]
-        );
-        if (cRows.length) {
-          const c = cRows[0];
+        const cRes = await client.query(`SELECT * FROM coupons WHERE UPPER(code) = $1 FOR UPDATE`, [codeUpper]);
+        if (cRes.rows.length) {
+          const c = cRes.rows[0];
           const validActive = Boolean(c.is_active);
-          const notExpired = !c.expires_at || new Date(c.expires_at).getTime() >= Date.now();
+          const notExpired = !c.expires_at || new Date(String(c.expires_at)).getTime() >= Date.now();
           const withinLimit = c.usage_limit === null || Number(c.used_count) < Number(c.usage_limit);
           const meetsMin = subtotal >= Number(c.min_order_amount);
           if (validActive && notExpired && withinLimit && meetsMin) {
@@ -144,7 +134,7 @@ export async function POST(req: NextRequest) {
               discountAmount = Math.min(subtotal, Number(c.discount_value));
             }
             appliedCode = String(c.code);
-            await conn.execute('UPDATE coupons SET used_count = used_count + 1 WHERE id = ?', [c.id]);
+            await client.query('UPDATE coupons SET used_count = used_count + 1 WHERE id = $1', [c.id]);
           }
         }
       }
@@ -154,11 +144,12 @@ export async function POST(req: NextRequest) {
       const orderNumber = `RSM-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}${String(Date.now()).slice(-2)}`;
       const eta = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
 
-      const [orderRes] = await conn.execute<ResultSetHeader>(
+      const orderRes = await client.query(
         `INSERT INTO orders
           (order_number, user_id, status, payment_status, payment_method, subtotal, discount_amount, shipping_amount, total_amount, coupon_code,
            shipping_name, shipping_phone, shipping_email, shipping_address, shipping_city, shipping_state, shipping_pincode, estimated_delivery, notes)
-         VALUES (?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES ($1,$2,'PENDING',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+         RETURNING id`,
         [
           orderNumber,
           session.userId,
@@ -181,20 +172,20 @@ export async function POST(req: NextRequest) {
         ]
       );
 
-      const orderId = orderRes.insertId;
+      const orderId = Number(orderRes.rows[0].id);
 
       for (const li of lineItems) {
-        await conn.execute(
+        await client.query(
           `INSERT INTO order_items (order_id, product_id, sku, product_name, image_url, unit_price, quantity, line_total)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
           [orderId, li.product_id, li.sku, li.product_name, li.image_url, li.unit_price, li.quantity, li.line_total]
         );
-        await conn.execute('UPDATE products SET stock = stock - ? WHERE id = ?', [li.quantity, li.product_id]);
+        await client.query('UPDATE products SET stock = stock - $1 WHERE id = $2', [li.quantity, li.product_id]);
       }
 
-      await conn.execute(
+      await client.query(
         `INSERT INTO order_status_history (order_id, status, note, location, updated_by)
-         VALUES (?, 'PENDING', ?, 'Online Store', ?)`,
+         VALUES ($1, 'PENDING', $2, 'Online Store', $3)`,
         [
           orderId,
           `Order placed${appliedCode ? ` with coupon ${appliedCode}` : ''}. Awaiting confirmation.`,
@@ -202,10 +193,12 @@ export async function POST(req: NextRequest) {
         ]
       );
 
-      // Update user's default contact info
-      await conn.execute(
-        `UPDATE users SET name = COALESCE(NULLIF(name, ''), ?), phone = COALESCE(NULLIF(phone, ''), ?),
-         address_line1 = ?, city = ?, state = ?, pincode = ? WHERE id = ?`,
+      await client.query(
+        `UPDATE users SET
+          name = COALESCE(NULLIF(name, ''), $1),
+          phone = COALESCE(NULLIF(phone, ''), $2),
+          address_line1 = $3, city = $4, state = $5, pincode = $6, updated_at = NOW()
+         WHERE id = $7`,
         [shipping.name, shipping.phone, shipping.address, shipping.city, shipping.state, shipping.pincode, session.userId]
       );
 

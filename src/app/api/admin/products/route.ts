@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { execute, query } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 import { slugify } from '@/lib/format';
-import type { RowDataPacket } from 'mysql2/promise';
 
 function handleAuthError(err: unknown) {
   const msg = err instanceof Error ? err.message : '';
@@ -27,40 +26,43 @@ export async function GET(req: NextRequest) {
     const params: unknown[] = [];
 
     if (q) {
-      where.push('(p.name LIKE ? OR p.sku LIKE ?)');
-      params.push(`%${q}%`, `%${q}%`);
+      params.push(`%${q}%`);
+      const i = params.length;
+      where.push(`(p.name ILIKE $${i} OR p.sku ILIKE $${i})`);
     }
     if (category && category !== 'all') {
-      where.push('c.slug = ?');
       params.push(category);
+      where.push(`c.slug = $${params.length}`);
     }
-    if (status === 'active') where.push('p.is_active = 1');
-    if (status === 'inactive') where.push('p.is_active = 0');
+    if (status === 'active') where.push('p.is_active = TRUE');
+    if (status === 'inactive') where.push('p.is_active = FALSE');
     if (status === 'low') where.push('p.stock <= 20');
-    if (status === 'featured') where.push('p.is_featured = 1');
+    if (status === 'featured') where.push('p.is_featured = TRUE');
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const countRows = await query<RowDataPacket[]>(
+    const countRows = await query<{ total: number }>(
       `SELECT COUNT(*) AS total FROM products p JOIN categories c ON c.id = p.category_id ${whereSql}`,
       params
     );
-    const rows = await query<RowDataPacket[]>(
+    const total = Number(countRows[0]?.total || 0);
+
+    const rows = await query(
       `SELECT p.*, c.name AS category_name, c.slug AS category_slug
        FROM products p
        JOIN categories c ON c.id = p.category_id
        ${whereSql}
        ORDER BY COALESCE(p.pdf_page, 9999) ASC, p.id DESC
-       LIMIT ? OFFSET ?`,
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, offset]
     );
-    const categories = await query<RowDataPacket[]>('SELECT * FROM categories ORDER BY sort_order ASC, name ASC');
+    const categories = await query('SELECT * FROM categories ORDER BY sort_order ASC, name ASC');
 
     return NextResponse.json({
       items: rows,
-      total: Number(countRows[0]?.total || 0),
+      total,
       page,
       limit,
-      totalPages: Math.max(1, Math.ceil(Number(countRows[0]?.total || 0) / limit)),
+      totalPages: Math.max(1, Math.ceil(total / limit)),
       categories,
     });
   } catch (err) {
@@ -82,15 +84,16 @@ export async function POST(req: NextRequest) {
     const price = Number(body.price || 0);
     const comparePrice = body.compare_price ? Number(body.compare_price) : null;
     const stock = Number(body.stock ?? 25);
-    const imageUrl = String(body.image_url || '/images/hero-scooter-angle.jpg').trim();
+    const imageUrl = String(body.image_url || '/images/hero-scooter-angle.png').trim();
     const catalogueImageUrl = body.catalogue_image_url ? String(body.catalogue_image_url).trim() : null;
     const description = String(body.description || `${name} — OEM-grade EV spare part from RS MOTO LLP.`).trim();
-    const isFeatured = body.is_featured ? 1 : 0;
-    const isActive = body.is_active === false ? 0 : 1;
+    const isFeatured = Boolean(body.is_featured);
+    const isActive = body.is_active !== false;
 
-    const res = await execute(
+    const rows = await query<{ id: number }>(
       `INSERT INTO products (sku, slug, name, category_id, description, specs_json, price, compare_price, stock, moq, image_url, catalogue_image_url, is_featured, is_active, price_verified)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,TRUE)
+       RETURNING id`,
       [
         sku,
         slug,
@@ -108,7 +111,7 @@ export async function POST(req: NextRequest) {
         isActive,
       ]
     );
-    return NextResponse.json({ ok: true, id: res.insertId }, { status: 201 });
+    return NextResponse.json({ ok: true, id: rows[0]?.id }, { status: 201 });
   } catch (err) {
     return handleAuthError(err);
   }
@@ -123,22 +126,24 @@ export async function PATCH(req: NextRequest) {
 
     await execute(
       `UPDATE products SET
-        sku = ?, name = ?, category_id = ?, description = ?,
-        price = ?, compare_price = ?, stock = ?, moq = ?,
-        image_url = ?, is_featured = ?, is_active = ?, price_verified = 1
-       WHERE id = ?`,
+        sku=$1, name=$2, category_id=$3, description=$4,
+        price=$5, compare_price=$6, stock=$7, moq=$8,
+        image_url=$9, is_featured=$10, is_active=$11, price_verified=TRUE, updated_at=NOW()
+       WHERE id=$12`,
       [
         String(body.sku || '').trim().toUpperCase(),
         String(body.name || '').trim(),
         Number(body.category_id),
         String(body.description || '').trim(),
         Number(body.price || 0),
-        body.compare_price !== '' && body.compare_price !== null && body.compare_price !== undefined ? Number(body.compare_price) : null,
+        body.compare_price !== '' && body.compare_price !== null && body.compare_price !== undefined
+          ? Number(body.compare_price)
+          : null,
         Number(body.stock ?? 0),
         Number(body.moq ?? 1),
         String(body.image_url || '').trim(),
-        body.is_featured ? 1 : 0,
-        body.is_active ? 1 : 0,
+        Boolean(body.is_featured),
+        Boolean(body.is_active),
         id,
       ]
     );
@@ -151,10 +156,9 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     await requireAdmin();
-    const { searchParams } = new URL(req.url);
-    const id = Number(searchParams.get('id'));
+    const id = Number(new URL(req.url).searchParams.get('id'));
     if (!id) return NextResponse.json({ error: 'Product ID required' }, { status: 400 });
-    await execute('DELETE FROM products WHERE id = ?', [id]);
+    await execute('DELETE FROM products WHERE id = $1', [id]);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return handleAuthError(err);

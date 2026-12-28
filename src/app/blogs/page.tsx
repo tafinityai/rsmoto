@@ -2,7 +2,6 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { query } from '@/lib/db';
-import type { RowDataPacket } from 'mysql2/promise';
 import type { BlogPost } from '@/lib/types';
 import { formatDate } from '@/lib/format';
 
@@ -11,8 +10,8 @@ export const dynamic = 'force-dynamic';
 export default async function BlogsPage() {
   let posts: BlogPost[] = [];
   try {
-    posts = (await query<RowDataPacket[]>(
-      'SELECT * FROM blogs WHERE is_published = 1 ORDER BY published_at DESC, id DESC'
+    posts = (await query(
+      'SELECT * FROM blogs WHERE is_published = TRUE ORDER BY published_at DESC, id DESC'
     )) as unknown as BlogPost[];
   } catch (err) {
     console.error('BlogsPage DB error:', err);
@@ -24,7 +23,7 @@ export default async function BlogsPage() {
         <p className="text-[11px] font-mono uppercase tracking-[0.26em] text-[#E11D24] mb-2">
           RS Moto Technical Journal
         </p>
-        <h1 className="font-display font-extrabold uppercase metallic-text text-[clamp(3rem,6vw,5rem)] leading-[0.9]">
+        <h1 className="font-display uppercase metallic-text text-[clamp(2rem,4vw,3.6rem)] leading-[1.06]">
           Workshop Guides
         </h1>
         <p className="text-[var(--fg-muted)] text-base mt-4">
@@ -37,16 +36,16 @@ export default async function BlogsPage() {
           No articles published yet. Create posts inside the CMS Console.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {posts.map((post) => (
             <Link
               key={post.id}
               href={`/blogs/${post.slug}`}
-              className="group rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden flex flex-col hover:border-white/25 transition"
+              className="group rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden flex flex-col hover:border-[var(--border-strong)] hover:shadow-md transition"
             >
-              <div className="aspect-[16/10] bg-[#f5f6f8] overflow-hidden relative">
+              <div className="aspect-[16/10] bg-[#f5f6f8] dark:bg-[#0d0d10] dark:bg-[#0d0d10] overflow-hidden relative">
                 <img
-                  src={post.cover_image || '/images/hero-scooter-angle.jpg'}
+                  src={post.cover_image || '/images/hero-scooter-angle.png'}
                   alt={post.title}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
@@ -58,7 +57,7 @@ export default async function BlogsPage() {
                 <div className="text-[11px] font-mono text-[var(--fg-muted)] mb-2">
                   {formatDate(post.published_at)} · {post.read_time}
                 </div>
-                <h2 className="font-display text-2xl uppercase font-bold leading-tight group-hover:text-[#E11D24] transition mb-3">
+                <h2 className="font-display text-sm md:text-base uppercase leading-[1.35] group-hover:text-[#E11D24] transition mb-3">
                   {post.title}
                 </h2>
                 <p className="text-sm text-[var(--fg-muted)] line-clamp-3 mb-5">{post.excerpt}</p>

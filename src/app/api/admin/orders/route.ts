@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
-import type { RowDataPacket } from 'mysql2/promise';
 
 const VALID_STATUSES = new Set([
   'PENDING',
@@ -31,32 +30,24 @@ export async function GET(req: NextRequest) {
     const where: string[] = [];
     const params: unknown[] = [];
     if (status && status !== 'ALL' && VALID_STATUSES.has(status)) {
-      where.push('o.status = ?');
       params.push(status);
+      where.push(`o.status = $${params.length}`);
     }
     if (q) {
-      where.push('(o.order_number LIKE ? OR o.shipping_name LIKE ? OR o.shipping_email LIKE ? OR o.tracking_number LIKE ?)');
-      const like = `%${q}%`;
-      params.push(like, like, like, like);
+      params.push(`%${q}%`);
+      const i = params.length;
+      where.push(`(o.order_number ILIKE $${i} OR o.shipping_name ILIKE $${i} OR o.shipping_email ILIKE $${i} OR COALESCE(o.tracking_number, '') ILIKE $${i})`);
     }
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const orders = await query<RowDataPacket[]>(
-      `SELECT o.* FROM orders o ${whereSql} ORDER BY o.created_at DESC LIMIT 200`,
-      params
-    );
-
+    const orders = await query(`SELECT o.* FROM orders o ${whereSql} ORDER BY o.created_at DESC LIMIT 200`, params);
     if (!orders.length) return NextResponse.json({ orders: [] });
 
     const ids = orders.map((o) => Number(o.id));
-    const placeholders = ids.map(() => '?').join(',');
-    const items = await query<RowDataPacket[]>(
-      `SELECT * FROM order_items WHERE order_id IN (${placeholders}) ORDER BY id ASC`,
-      ids
-    );
-    const history = await query<RowDataPacket[]>(
-      `SELECT * FROM order_status_history WHERE order_id IN (${placeholders}) ORDER BY created_at ASC, id ASC`,
-      ids
+    const items = await query(`SELECT * FROM order_items WHERE order_id = ANY($1::int[]) ORDER BY id ASC`, [ids]);
+    const history = await query(
+      `SELECT * FROM order_status_history WHERE order_id = ANY($1::int[]) ORDER BY created_at ASC, id ASC`,
+      [ids]
     );
 
     const enriched = orders.map((o) => ({
@@ -81,24 +72,25 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Valid order ID and status are required.' }, { status: 400 });
     }
 
-    await withTransaction(async (conn) => {
+    await withTransaction(async (client) => {
       const paymentStatus = ['PENDING', 'PAID', 'COD', 'REFUNDED'].includes(b.payment_status)
         ? b.payment_status
         : status === 'DELIVERED'
         ? 'PAID'
-        : undefined;
+        : null;
 
-      await conn.execute(
+      await client.query(
         `UPDATE orders SET
-          status = ?,
-          payment_status = COALESCE(?, payment_status),
-          tracking_number = ?,
-          courier_name = ?,
-          estimated_delivery = ?
-         WHERE id = ?`,
+          status = $1,
+          payment_status = COALESCE($2, payment_status),
+          tracking_number = $3,
+          courier_name = $4,
+          estimated_delivery = $5,
+          updated_at = NOW()
+         WHERE id = $6`,
         [
           status,
-          paymentStatus || null,
+          paymentStatus,
           b.tracking_number ? String(b.tracking_number).trim() : null,
           b.courier_name ? String(b.courier_name).trim() : null,
           b.estimated_delivery ? String(b.estimated_delivery).slice(0, 10) : null,
@@ -107,19 +99,12 @@ export async function PATCH(req: NextRequest) {
       );
 
       const noteText =
-        String(b.note || '').trim() ||
-        `Order status updated to ${status.replace(/_/g, ' ')}.`;
+        String(b.note || '').trim() || `Order status updated to ${status.replace(/_/g, ' ')}.`;
 
-      await conn.execute(
+      await client.query(
         `INSERT INTO order_status_history (order_id, status, note, location, updated_by)
-         VALUES (?, ?, ?, ?, ?)`,
-        [
-          id,
-          status,
-          noteText,
-          b.location ? String(b.location).trim() : null,
-          admin.name || admin.email,
-        ]
+         VALUES ($1,$2,$3,$4,$5)`,
+        [id, status, noteText, b.location ? String(b.location).trim() : null, admin.name || admin.email]
       );
     });
 

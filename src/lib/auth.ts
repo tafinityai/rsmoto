@@ -2,7 +2,6 @@ import { SignJWT, jwtVerify } from 'jose';
 import crypto from 'crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import type { RowDataPacket } from 'mysql2/promise';
 import { query } from './db';
 
 export const SESSION_COOKIE = 'rs_moto_session';
@@ -50,10 +49,13 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!payload) return null;
 
   try {
-    const rows = await query<RowDataPacket[]>(
-      'SELECT id, email, name, role, is_active FROM users WHERE id = ? LIMIT 1',
-      [payload.userId]
-    );
+    const rows = await query<{
+      id: number;
+      email: string;
+      name: string;
+      role: string;
+      is_active: boolean;
+    }>('SELECT id, email, name, role, is_active FROM users WHERE id = $1 LIMIT 1', [payload.userId]);
     if (!rows.length || !rows[0].is_active) return null;
     return {
       userId: Number(rows[0].id),
@@ -72,7 +74,7 @@ export function setSessionCookie(res: NextResponse, token: string): void {
     sameSite: 'lax',
     secure: process.env.COOKIE_SECURE === 'true',
     path: '/',
-    maxAge: 60 * 60 * 24 * 14, // 14 days
+    maxAge: 60 * 60 * 24 * 14,
   });
 }
 
@@ -116,19 +118,13 @@ export function verifyPassword(password: string, stored: string): boolean {
 
 export async function requireUser(): Promise<SessionPayload> {
   const session = await getSession();
-  if (!session) {
-    throw new Error('UNAUTHORIZED');
-  }
+  if (!session) throw new Error('UNAUTHORIZED');
   return session;
 }
 
 export async function requireAdmin(): Promise<SessionPayload> {
   const session = await getSession();
-  if (!session) {
-    throw new Error('UNAUTHORIZED');
-  }
-  if (session.role !== 'ADMIN') {
-    throw new Error('FORBIDDEN');
-  }
+  if (!session) throw new Error('UNAUTHORIZED');
+  if (session.role !== 'ADMIN') throw new Error('FORBIDDEN');
   return session;
 }

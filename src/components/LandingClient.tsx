@@ -179,25 +179,21 @@ export function LandingClient({
             RS MOTO
           </span>
           <img
-            src="/images/hero-scooter-side-tight.jpg"
+            src="/images/hero-scooter-side-tight.png"
             alt="Minimalist Unbranded Electric Scooter Side Profile"
-            className="relative z-10 w-[94%] max-w-[440px] h-auto object-contain mx-auto mix-blend-multiply dark:mix-blend-normal"
+            className="relative z-10 w-[94%] max-w-[440px] h-auto object-contain mx-auto"
           />
         </div>
 
-        {/* DESKTOP Scooter Visual (layered bottom-right with seamless pure-white edge) */}
+        {/* DESKTOP Scooter Visual (transparent PNG — seamless on BOTH white and dark #050505!) */}
         <motion.div
           style={{ y: scooterY }}
           className="hidden md:flex absolute inset-0 pointer-events-none items-end justify-end overflow-hidden"
         >
           <img
-            src="/images/hero-scooter-side.jpg"
+            src="/images/hero-scooter-side.png"
             alt="Minimalist Unbranded Electric Scooter Side Profile"
-            className="w-[88%] lg:w-[82%] max-w-none h-[86vh] object-contain object-[80%_bottom] mix-blend-multiply dark:mix-blend-normal"
-            style={{
-              maskImage: 'linear-gradient(to top, #000 72%, transparent 98%)',
-              WebkitMaskImage: 'linear-gradient(to top, #000 72%, transparent 98%)',
-            }}
+            className="w-[88%] lg:w-[82%] max-w-none h-[86vh] object-contain object-[80%_bottom]"
           />
         </motion.div>
 
@@ -281,11 +277,11 @@ export function LandingClient({
           </motion.div>
 
           <motion.div style={{ scale: angleScale }} className="lg:col-span-7">
-            <div className="relative rounded-3xl md:rounded-[2.5rem] overflow-hidden border border-[var(--border)] bg-[#f7f7f8] aspect-[16/10] shadow-sm">
+            <div className="relative rounded-3xl md:rounded-[2.5rem] overflow-hidden border border-[var(--border)] bg-[#f7f7f8] dark:bg-[#0d0d10] aspect-[16/10] shadow-sm flex items-center justify-center">
               <img
-                src="/images/hero-scooter-angle.jpg"
+                src="/images/hero-scooter-angle.png"
                 alt="Unbranded Electric Scooter 3/4 View"
-                className="w-full h-full object-contain md:object-cover object-center p-2 md:p-0 mix-blend-multiply dark:mix-blend-normal"
+                className="w-full h-full object-contain p-3 md:p-6"
               />
               <div className="absolute bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 flex items-end justify-between gap-3">
                 <div className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl bg-white/90 dark:bg-black/75 backdrop-blur-md border border-[var(--border)]">
@@ -348,11 +344,11 @@ export function LandingClient({
             {/* Center Minimalist Circular Scooter Frame (hidden bloat on tiny phones, crisp medium badge on tablet+) */}
             <div className="hidden lg:flex lg:col-span-4 flex-col items-center justify-center">
               <div className="relative w-full max-w-[330px] aspect-square rounded-full p-2 border border-[var(--border)] bg-[var(--bg)] shadow-inner flex items-center justify-center">
-                <div className="w-full h-full rounded-full overflow-hidden bg-[#f7f7f8] relative flex items-center justify-center">
+                <div className="w-full h-full rounded-full overflow-hidden bg-[#f7f7f8] dark:bg-[#0c0c0f] relative flex items-center justify-center">
                   <img
-                    src="/images/hero-scooter-side.jpg"
+                    src="/images/hero-scooter-side-tight.png"
                     alt="Electric Scooter Overview"
-                    className="w-[155%] max-w-none h-auto object-contain translate-x-[-8%] mix-blend-multiply dark:mix-blend-normal"
+                    className="w-[86%] max-w-none h-auto object-contain"
                   />
                   <div className="absolute bottom-6 inset-x-0 text-center">
                     <span className="inline-flex flex-col items-center px-4 py-1.5 rounded-2xl bg-white/90 dark:bg-black/70 border border-[var(--border)]">
@@ -544,11 +540,11 @@ export function LandingClient({
                   href={`/blogs/${post.slug}`}
                   className="group rounded-2xl md:rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden flex flex-col hover:border-[var(--border-strong)] hover:shadow-md transition"
                 >
-                  <div className="aspect-[16/9] bg-[#f4f4f6] overflow-hidden relative">
+                  <div className="aspect-[16/9] bg-[#f4f4f6] dark:bg-[#0d0d10] overflow-hidden relative">
                     <img
-                      src={post.cover_image || '/images/hero-scooter-side.jpg'}
+                      src={post.cover_image || '/images/hero-scooter-angle.png'}
                       alt={post.title}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="w-full h-full object-contain p-3 transition-transform duration-500 group-hover:scale-105"
                     />
                     <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/95 text-zinc-900 border border-black/10 text-[9px] font-mono uppercase tracking-widest font-semibold">
                       {post.category}

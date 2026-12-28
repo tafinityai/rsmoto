@@ -77,7 +77,7 @@ export function CartDrawer() {
                 <Link
                   href={`/products/${item.slug}`}
                   onClick={() => setCartOpen(false)}
-                  className="w-16 h-16 rounded-xl overflow-hidden bg-[#f5f6f8] shrink-0 border border-[var(--border)]"
+                  className="w-16 h-16 rounded-xl overflow-hidden bg-[#f5f6f8] dark:bg-[#0d0d10] shrink-0 border border-[var(--border)]"
                 >
                   <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-1" />
                 </Link>

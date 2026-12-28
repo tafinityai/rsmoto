@@ -2,17 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { execute, query } from '@/lib/db';
 import { getSession } from '@/lib/auth';
-import type { RowDataPacket } from 'mysql2/promise';
 
 export async function GET() {
   try {
     const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ user: null });
-    }
-    const rows = await query<RowDataPacket[]>(
+    if (!session) return NextResponse.json({ user: null });
+
+    const rows = await query(
       `SELECT id, email, name, phone, role, address_line1, address_line2, city, state, pincode, last_login_at, created_at
-       FROM users WHERE id = ? LIMIT 1`,
+       FROM users WHERE id = $1 LIMIT 1`,
       [session.userId]
     );
     if (!rows.length) return NextResponse.json({ user: null });
@@ -43,11 +41,14 @@ export async function PATCH(req: NextRequest) {
     }
     const d = parsed.data;
     await execute(
-      `UPDATE users SET name=?, phone=?, address_line1=?, address_line2=?, city=?, state=?, pincode=? WHERE id=?`,
+      `UPDATE users
+       SET name=$1, phone=$2, address_line1=$3, address_line2=$4, city=$5, state=$6, pincode=$7, updated_at=NOW()
+       WHERE id=$8`,
       [d.name, d.phone, d.address_line1, d.address_line2, d.city, d.state, d.pincode, session.userId]
     );
-    const rows = await query<RowDataPacket[]>(
-      `SELECT id, email, name, phone, role, address_line1, address_line2, city, state, pincode FROM users WHERE id=? LIMIT 1`,
+    const rows = await query(
+      `SELECT id, email, name, phone, role, address_line1, address_line2, city, state, pincode
+       FROM users WHERE id=$1 LIMIT 1`,
       [session.userId]
     );
     return NextResponse.json({ ok: true, user: rows[0] });

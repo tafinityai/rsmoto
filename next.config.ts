@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  serverExternalPackages: ['mysql2', 'nodemailer'],
+  serverExternalPackages: ['pg', 'nodemailer'],
 };
 
 export default nextConfig;

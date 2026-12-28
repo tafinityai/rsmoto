@@ -1,48 +1,47 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
-import type { RowDataPacket } from 'mysql2/promise';
 
 export async function GET() {
   try {
     await requireAdmin();
 
-    const [statsRow] = await query<RowDataPacket[]>(`
+    const [statsRow] = await query(`
       SELECT
         (SELECT COUNT(*) FROM products) AS total_products,
-        (SELECT COUNT(*) FROM products WHERE is_active = 1) AS active_products,
-        (SELECT COUNT(*) FROM products WHERE stock <= 15 AND is_active = 1) AS low_stock_count,
+        (SELECT COUNT(*) FROM products WHERE is_active = TRUE) AS active_products,
+        (SELECT COUNT(*) FROM products WHERE stock <= 15 AND is_active = TRUE) AS low_stock_count,
         (SELECT COUNT(*) FROM orders) AS total_orders,
         (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status != 'CANCELLED') AS total_revenue,
         (SELECT COUNT(*) FROM users WHERE role = 'USER') AS total_customers,
-        (SELECT COUNT(*) FROM coupons WHERE is_active = 1) AS active_coupons,
-        (SELECT COUNT(*) FROM blogs WHERE is_published = 1) AS published_blogs,
-        (SELECT COUNT(*) FROM testimonials WHERE is_active = 1) AS active_testimonials,
+        (SELECT COUNT(*) FROM coupons WHERE is_active = TRUE) AS active_coupons,
+        (SELECT COUNT(*) FROM blogs WHERE is_published = TRUE) AS published_blogs,
+        (SELECT COUNT(*) FROM testimonials WHERE is_active = TRUE) AS active_testimonials,
         (SELECT COUNT(*) FROM support_queries WHERE status IN ('OPEN', 'IN_PROGRESS')) AS open_queries
     `);
 
-    const pipeline = await query<RowDataPacket[]>(`
+    const pipeline = await query(`
       SELECT status, COUNT(*) AS count
       FROM orders
       GROUP BY status
     `);
 
-    const recentOrders = await query<RowDataPacket[]>(`
+    const recentOrders = await query(`
       SELECT id, order_number, shipping_name, shipping_email, status, total_amount, payment_method, created_at
       FROM orders
       ORDER BY created_at DESC
       LIMIT 6
     `);
 
-    const lowStock = await query<RowDataPacket[]>(`
+    const lowStock = await query(`
       SELECT id, sku, name, stock, price, image_url
       FROM products
-      WHERE is_active = 1 AND stock <= 25
+      WHERE is_active = TRUE AND stock <= 25
       ORDER BY stock ASC
       LIMIT 8
     `);
 
-    const categoryStats = await query<RowDataPacket[]>(`
+    const categoryStats = await query(`
       SELECT c.name, c.slug, COUNT(p.id) AS count
       FROM categories c
       LEFT JOIN products p ON p.category_id = c.id

@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { execute, query } from '@/lib/db';
 import { generateOtpCode, hashOtp } from '@/lib/auth';
 import { sendOtpEmail } from '@/lib/email';
-import type { RowDataPacket } from 'mysql2/promise';
 
 const schema = z.object({
   email: z.string().trim().email('Please enter a valid email address'),
@@ -19,25 +18,26 @@ export async function POST(req: NextRequest) {
 
     const email = parsed.data.email.toLowerCase();
 
-    // Check if user exists and is blocked
-    const existing = await query<RowDataPacket[]>(
-      'SELECT id, is_active FROM users WHERE email = ? LIMIT 1',
+    const existing = await query<{ id: number; is_active: boolean }>(
+      'SELECT id, is_active FROM users WHERE LOWER(email) = $1 LIMIT 1',
       [email]
     );
     if (existing.length && !existing[0].is_active) {
-      return NextResponse.json({ error: 'This account has been suspended. Contact support at +91 9582618173.' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'This account has been suspended. Contact support at +91 9582618173.' },
+        { status: 403 }
+      );
     }
 
-    // Invalidate previous unconsumed OTPs for this email
-    await execute('UPDATE email_otps SET consumed = 1 WHERE email = ? AND consumed = 0', [email]);
+    await execute('UPDATE email_otps SET consumed = TRUE WHERE LOWER(email) = $1 AND consumed = FALSE', [email]);
 
     const code = generateOtpCode();
     const codeHash = hashOtp(email, code);
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
     await execute(
-      'INSERT INTO email_otps (email, code_hash, expires_at) VALUES (?, ?, ?)',
-      [email, codeHash, expiresAt.toISOString().slice(0, 19).replace('T', ' ')]
+      'INSERT INTO email_otps (email, code_hash, expires_at) VALUES ($1, $2, $3)',
+      [email, codeHash, expiresAt]
     );
 
     const { delivered } = await sendOtpEmail(email, code);

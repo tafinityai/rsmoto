@@ -1,61 +1,67 @@
-import mysql, { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import { Pool, PoolClient, QueryResult, QueryResultRow, types } from 'pg';
+
+// Parse PostgreSQL NUMERIC (OID 1700) and INT8/COUNT (OID 20) directly as JS numbers
+types.setTypeParser(1700, (val) => (val === null ? null : parseFloat(val)));
+types.setTypeParser(20, (val) => (val === null ? null : parseInt(val, 10)));
 
 declare global {
   // eslint-disable-next-line no-var
-  var __rsMotoPool: Pool | undefined;
+  var __rsMotoPgPool: Pool | undefined;
 }
 
 export function getPool(): Pool {
-  if (!global.__rsMotoPool) {
-    global.__rsMotoPool = mysql.createPool({
-      host: process.env.MYSQL_HOST || '127.0.0.1',
-      port: Number(process.env.MYSQL_PORT || 3306),
-      user: process.env.MYSQL_USER || 'root',
-      password: process.env.MYSQL_PASSWORD || '',
-      database: process.env.MYSQL_DATABASE || 'rs_moto',
-      ssl: process.env.MYSQL_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
-      waitForConnections: true,
-      connectionLimit: 12,
-      queueLimit: 0,
-      timezone: 'Z',
-      charset: 'utf8mb4',
-      decimalNumbers: true,
+  if (!global.__rsMotoPgPool) {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error(
+        'Missing DATABASE_URL environment variable. Add your Supabase PostgreSQL connection string to .env.local or Netlify Environment Variables.'
+      );
+    }
+
+    const isLocal =
+      connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+
+    global.__rsMotoPgPool = new Pool({
+      connectionString,
+      ssl: isLocal ? false : { rejectUnauthorized: false },
+      max: 10,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
     });
   }
-  return global.__rsMotoPool;
+  return global.__rsMotoPgPool;
 }
 
-export async function query<T extends RowDataPacket[]>(
+export async function query<T extends QueryResultRow = QueryResultRow>(
   sql: string,
   params: unknown[] = []
-): Promise<T> {
+): Promise<T[]> {
   const pool = getPool();
-  const [rows] = await pool.query<T>(sql, params as never[]);
-  return rows;
+  const res: QueryResult<T> = await pool.query<T>(sql, params);
+  return res.rows;
 }
 
 export async function execute(
   sql: string,
   params: unknown[] = []
-): Promise<ResultSetHeader> {
+): Promise<QueryResult> {
   const pool = getPool();
-  const [result] = await pool.execute<ResultSetHeader>(sql, params as never[]);
-  return result;
+  return pool.query(sql, params);
 }
 
 export async function withTransaction<T>(
-  fn: (conn: PoolConnection) => Promise<T>
+  fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const conn = await getPool().getConnection();
+  const client = await getPool().connect();
   try {
-    await conn.beginTransaction();
-    const res = await fn(conn);
-    await conn.commit();
-    return res;
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
   } catch (err) {
-    await conn.rollback();
+    await client.query('ROLLBACK');
     throw err;
   } finally {
-    conn.release();
+    client.release();
   }
 }

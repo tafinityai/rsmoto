@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { query } from '@/lib/db';
-import type { RowDataPacket } from 'mysql2/promise';
 
 const schema = z.object({
   code: z.string().trim().min(2),
@@ -18,10 +17,7 @@ export async function POST(req: NextRequest) {
     const code = parsed.data.code.toUpperCase();
     const subtotal = parsed.data.subtotal;
 
-    const rows = await query<RowDataPacket[]>(
-      'SELECT * FROM coupons WHERE UPPER(code) = ? LIMIT 1',
-      [code]
-    );
+    const rows = await query('SELECT * FROM coupons WHERE UPPER(code) = $1 LIMIT 1', [code]);
     if (!rows.length) {
       return NextResponse.json({ error: 'Coupon code not found.' }, { status: 404 });
     }
@@ -30,7 +26,7 @@ export async function POST(req: NextRequest) {
     if (!c.is_active) {
       return NextResponse.json({ error: 'This coupon is no longer active.' }, { status: 400 });
     }
-    if (c.expires_at && new Date(c.expires_at).getTime() < Date.now()) {
+    if (c.expires_at && new Date(String(c.expires_at)).getTime() < Date.now()) {
       return NextResponse.json({ error: 'This coupon has expired.' }, { status: 400 });
     }
     if (c.usage_limit !== null && Number(c.used_count) >= Number(c.usage_limit)) {
