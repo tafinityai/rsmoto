@@ -1,0 +1,187 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #ffffff;
+  --bg-elevated: #fafafa;
+  --bg-card: #ffffff;
+  --fg: #0b0b0d;
+  --fg-muted: #5d5d66;
+  --border: rgba(11, 11, 13, 0.1);
+  --border-strong: rgba(11, 11, 13, 0.18);
+  --accent: #e11d24;
+  --stroke-color: rgba(11, 11, 13, 0.11);
+  --surface-tint: rgba(11, 11, 13, 0.03);
+}
+
+html.dark {
+  --bg: #050505;
+  --bg-elevated: #0e0e10;
+  --bg-card: #121215;
+  --fg: #ffffff;
+  --fg-muted: #9e9ea6;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --accent: #e11d24;
+  --stroke-color: rgba(255, 255, 255, 0.16);
+  --surface-tint: rgba(255, 255, 255, 0.04);
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(225, 29, 36, 0.18);
+  color: #0b0b0d;
+}
+
+html.dark ::selection {
+  background: rgba(225, 29, 36, 0.35);
+  color: #ffffff;
+}
+
+/* Balanced optical rhythm for wide Michroma display typography */
+.font-display {
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+/* Typeone Outlined Mega Wordmark — crisp light graphite on white */
+.mega-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--stroke-color);
+  letter-spacing: -0.02em;
+  line-height: 0.82;
+  user-select: none;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .mega-outline {
+    -webkit-text-stroke: 1px var(--stroke-color);
+  }
+}
+
+/* Sculpted Charcoal-to-Silver Metallic Headline on White */
+.metallic-text {
+  background: linear-gradient(180deg, #09090b 0%, #26262c 58%, #6c6c75 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html.dark .metallic-text {
+  background: linear-gradient(180deg, #ffffff 0%, #dcdce2 52%, #75757f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Clean Porcelain Glass Surface */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(11, 11, 13, 0.08);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+}
+
+html.dark .glass-panel {
+  background: rgba(16, 16, 19, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
+.studio-spotlight {
+  background:
+    radial-gradient(70% 55% at 52% 18%, rgba(15, 15, 20, 0.03) 0%, transparent 65%),
+    #ffffff;
+}
+
+html.dark .studio-spotlight {
+  background:
+    radial-gradient(65% 55% at 52% 16%, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 45%, transparent 72%),
+    #050505;
+}
+
+/* Hide scrollbars globally (webkit + Firefox + Edge) */
+html,
+body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form helpers inside @layer components so Tailwind padding utilities (pl-10, pr-16, etc.) always win */
+@layer components {
+  .rs-input {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border-strong);
+    background: #ffffff;
+    color: var(--fg);
+    padding: 0.65rem 0.9rem;
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  html.dark .rs-input {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .rs-input:focus {
+    border-color: #e11d24;
+    box-shadow: 0 0 0 3px rgba(225, 29, 36, 0.1);
+  }
+
+  .rs-label {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--fg-muted);
+    margin-bottom: 0.35rem;
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal pill carousels on mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

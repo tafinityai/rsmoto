@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js build output
+.next/
+out/
+build/
+
+# Environment & secrets (NEVER commit)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Local MySQL & logs
+.mysql-data/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Raw 58MB source PDF (all 493 images & data are extracted in public/catalogue/ & data/)
+Catalogue.pdf
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+.netlify
