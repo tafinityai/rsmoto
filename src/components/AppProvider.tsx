@@ -239,8 +239,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {/* Sleek Pill Toasts */}
-      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 z-[100] flex flex-col items-center sm:items-end gap-2 pointer-events-none">
+      {/* Sleek Pill Toasts (top-center below navbar so hosting badges never overlap) */}
+      <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-md">
         {toasts.map((t) => (
           <div
             key={t.id}

@@ -31,7 +31,10 @@ export async function POST(req: NextRequest) {
     );
 
     if (!rows.length || rows[0].role !== 'ADMIN' || !rows[0].password_hash) {
-      return NextResponse.json({ error: 'Invalid admin credentials.' }, { status: 401 });
+      return NextResponse.json(
+        { error: 'Invalid admin credentials. Make sure you are using admin@rsmoto.in.' },
+        { status: 401 }
+      );
     }
 
     if (!rows[0].is_active) {
@@ -39,7 +42,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (!verifyPassword(parsed.data.password, String(rows[0].password_hash))) {
-      return NextResponse.json({ error: 'Invalid admin credentials.' }, { status: 401 });
+      return NextResponse.json(
+        { error: 'Invalid admin credentials. Make sure you are using admin@rsmoto.in.' },
+        { status: 401 }
+      );
     }
 
     await execute('UPDATE users SET last_login_at = NOW() WHERE id = $1', [rows[0].id]);

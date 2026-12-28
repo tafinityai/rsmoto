@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { execute, query } from '@/lib/db';
-import { generateOtpCode, hashOtp } from '@/lib/auth';
+import { generateOtpCode, hashOtp, isEnvTrue } from '@/lib/auth';
 import { sendOtpEmail } from '@/lib/email';
 
 const schema = z.object({
@@ -41,14 +41,16 @@ export async function POST(req: NextRequest) {
     );
 
     const { delivered } = await sendOtpEmail(email, code);
-    const showPreview = process.env.DEV_OTP_PREVIEW === 'true' && !delivered;
+    const showPreview = isEnvTrue(process.env.DEV_OTP_PREVIEW) && !delivered;
 
     return NextResponse.json({
       ok: true,
       delivered,
       message: delivered
         ? `A 6-digit verification code has been sent to ${email}.`
-        : `Verification code generated for ${email}. (SMTP not configured — dev preview active.)`,
+        : showPreview
+        ? `Verification code generated for ${email}. (SMTP not configured — dev preview active.)`
+        : `Code generated for ${email}, but SMTP is not configured and DEV_OTP_PREVIEW is not enabled on this deployment.`,
       ...(showPreview ? { devOtpPreview: code } : {}),
     });
   } catch (err) {

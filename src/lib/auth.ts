@@ -6,6 +6,10 @@ import { query } from './db';
 
 export const SESSION_COOKIE = 'rs_moto_session';
 
+export function isEnvTrue(value: string | undefined): boolean {
+  return (value || '').trim().replace(/^['"]|['"]$/g, '').toLowerCase() === 'true';
+}
+
 function getSecretKey(): Uint8Array {
   const secret = process.env.SESSION_SECRET || 'rs-moto-llp-dev-session-secret-change-in-production-9582618173';
   return new TextEncoder().encode(secret);
@@ -72,7 +76,7 @@ export function setSessionCookie(res: NextResponse, token: string): void {
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === 'true',
+    secure: isEnvTrue(process.env.COOKIE_SECURE),
     path: '/',
     maxAge: 60 * 60 * 24 * 14,
   });
@@ -82,7 +86,7 @@ export function clearSessionCookie(res: NextResponse): void {
   res.cookies.set(SESSION_COOKIE, '', {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === 'true',
+    secure: isEnvTrue(process.env.COOKIE_SECURE),
     path: '/',
     maxAge: 0,
   });
